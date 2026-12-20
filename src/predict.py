@@ -1,27 +1,39 @@
-"""Predict the CPC section for a legal case description.
+"""Predict applicable CPC sections for a legal query with fine-tuned Legal-BERT.
 
 Usage:
-    python src/predict.py "The accused stole a phone from a shop"
+    python src/predict.py "The defendant did not appear after summons was served"
 """
-import os
 import sys
 
-import joblib
+import numpy as np
+import torch
+from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
-from train import clean_text
-
-BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-MODEL_PATH = os.path.join(BASE_DIR, "models", "cpc_classifier.pkl")
+MODEL_PATH = "legalbert_cpc_saved"
+THRESHOLD = 0.5
 
 
-def predict_section(description: str) -> str:
-    model = joblib.load(MODEL_PATH)
-    return model.predict([clean_text(description)])[0]
+def predict_sections(query: str, top_k: int = 5):
+    tokenizer = AutoTokenizer.from_pretrained(MODEL_PATH)
+    model = AutoModelForSequenceClassification.from_pretrained(MODEL_PATH)
+    model.eval()
+
+    encoding = tokenizer(query, truncation=True, padding="max_length",
+                         max_length=256, return_tensors="pt")
+    with torch.no_grad():
+        logits = model(**encoding).logits
+    probs = torch.sigmoid(logits).squeeze().numpy()
+
+    ranked = np.argsort(probs)[::-1][:top_k]
+    return [
+        (model.config.id2label[int(i)], round(float(probs[i]), 4))
+        for i in ranked if probs[i] >= THRESHOLD
+    ] or [(model.config.id2label[int(ranked[0])], round(float(probs[ranked[0]]), 4))]
 
 
 if __name__ == "__main__":
     if len(sys.argv) < 2:
-        print('Usage: python src/predict.py "<case description>"')
+        print('Usage: python src/predict.py "<legal query>"')
         sys.exit(1)
-    text = " ".join(sys.argv[1:])
-    print(f"Predicted section: {predict_section(text)}")
+    for section, score in predict_sections(" ".join(sys.argv[1:])):
+        print(f"{section}: {score}")
