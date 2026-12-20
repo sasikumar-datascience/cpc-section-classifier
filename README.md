@@ -1,34 +1,37 @@
-# Smart CPC Section Classifier & Legal Offence Analyzer
+# BERT-Based CPC Section Analyzer
 
-NLP text classification system that maps legal case descriptions to relevant CPC sections.
+AI-powered legal information retrieval system that maps natural-language legal queries / case descriptions to relevant **Civil Procedure Code (CPC)** sections using a fine-tuned **Legal-BERT** transformer model, served through a FastAPI backend with a web interface.
 
 ## Tech Stack
-Python · NLP · Text Classification · Scikit-learn · TF-IDF · Logistic Regression · Pandas
+Python · PyTorch · Hugging Face Transformers · Legal-BERT (`nlpaueb/legal-bert-base-uncased`) · FastAPI · Pandas · Scikit-learn · HTML/CSS/JavaScript
 
-## What it does
-- Cleans legal text descriptions (lowercasing, punctuation removal)
-- Converts text to TF-IDF features (unigrams + bigrams)
-- Trains a Logistic Regression classifier to predict the CPC section
-- Predicts the section for a new case description from the command line
+## How It Works
+1. User enters a legal query or case description in natural language
+2. Text is cleaned and tokenized with the Legal-BERT tokenizer (max length 256)
+3. Fine-tuned Legal-BERT predicts applicable CPC sections (multi-label classification — one case can map to multiple sections)
+4. Sections are ranked by confidence score and displayed with titles/descriptions
+
+## Training Details
+- Dataset: case descriptions paired with applicable CPC section labels (`cpc_dataset1.csv`, converted from Excel)
+- Labels parsed and multi-hot encoded; 80/20 train/validation split
+- Model: `AutoModelForSequenceClassification` from `nlpaueb/legal-bert-base-uncased`, `problem_type="multi_label_classification"`
+- Hyperparameters: learning rate 2e-5, 2 epochs, train batch 4, eval batch 8, weight decay 0.01
+- Metrics: micro/macro precision, recall and F1-score (sigmoid threshold 0.5)
 
 ## Project Structure
 ```
-data/sample_cases.csv   # Sample dataset of case descriptions and sections
-src/train.py            # Training pipeline + evaluation
-src/predict.py          # Predict section for a new description
+src/train.py     # Legal-BERT fine-tuning pipeline
+src/predict.py   # Predict CPC sections for a new query
 requirements.txt
+data/            # cpc_dataset1.csv (case descriptions + section labels)
 ```
-
-## Results
-- Sample dataset: 50 case descriptions across 5 sections (Theft, Extortion, Grievous Hurt, Causing Death by Negligence, Cheating)
-- Test accuracy: 85% on a held-out 25% test split
 
 ## How to Run
 ```bash
 pip install -r requirements.txt
 python src/train.py
-python src/predict.py "The accused stole a phone from a shop"
+python src/predict.py "The defendant did not appear after summons was served"
 ```
 
-## My Contribution
-Text preprocessing, TF-IDF feature engineering, model training/evaluation and the prediction workflow.
+## Future Work
+Extend to IPC/CrPC, handle legislative amendments, improve ambiguous-query handling and cross-section referencing.
